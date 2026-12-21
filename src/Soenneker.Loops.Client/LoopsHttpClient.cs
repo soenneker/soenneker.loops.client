@@ -19,7 +19,13 @@ public sealed class LoopsHttpClient : ILoopsHttpClient
 
     private static readonly Uri _prodBaseUrl = new("https://app.loops.so/api/v1/", UriKind.Absolute);
 
-    private readonly string _clientId = $"{nameof(LoopsHttpClient)}:{Guid.NewGuid():N}";
+    private static readonly string _prefix = nameof(LoopsHttpClient) + ":" + System.Security.Cryptography.RandomNumberGenerator.GetHexString(16, lowercase: true);
+    private static long _nextId;
+    private readonly string _clientId = string.Create(_prefix.Length + 16, Interlocked.Increment(ref _nextId), static (buffer, id) =>
+    {
+        _prefix.AsSpan().CopyTo(buffer);
+        id.TryFormat(buffer[_prefix.Length..], out _, "x16");
+    });
 
     public LoopsHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -30,16 +36,16 @@ public sealed class LoopsHttpClient : ILoopsHttpClient
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
         // No closure: state passed explicitly + static lambda
-        return _httpClientCache.Get(_clientId, (config: _config, prodBaseUrl: _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_clientId, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("Loops:ApiKey");
+            var apiKey = config.GetStringStrict("Loops:ApiKey");
 
             return new HttpClientOptions
             {
-                BaseAddress = state.prodBaseUrl,
+                BaseAddress = _prodBaseUrl,
                 DefaultRequestHeaders = new Dictionary<string, string>
                 {
-                    {"Authorization", $"Bearer {apiKey}"}
+                    {"Authorization", "Bearer " + apiKey}
                 }
             };
         }, cancellationToken);
