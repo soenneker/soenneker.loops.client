@@ -19,13 +19,7 @@ public sealed class LoopsHttpClient : ILoopsHttpClient
 
     private static readonly Uri _prodBaseUrl = new("https://app.loops.so/api/v1/", UriKind.Absolute);
 
-    private static readonly string _prefix = nameof(LoopsHttpClient) + ":" + System.Security.Cryptography.RandomNumberGenerator.GetHexString(16, lowercase: true);
-    private static long _nextId;
-    private readonly string _clientId = string.Create(_prefix.Length + 16, Interlocked.Increment(ref _nextId), static (buffer, id) =>
-    {
-        _prefix.AsSpan().CopyTo(buffer);
-        id.TryFormat(buffer[_prefix.Length..], out _, "x16");
-    });
+    private readonly string _clientId = $"{nameof(LoopsHttpClient)}:{Guid.NewGuid():N}";
 
     public LoopsHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
